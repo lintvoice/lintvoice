@@ -40,8 +40,11 @@ def test_contexts_are_read_as_the_result_writes_them():
 def test_a_rule_covers_its_variants_only():
     assert rulecheck.belongs("BR-FR-23_BT-34", "BR-FR-23")
     assert rulecheck.belongs("BR-FR-32-GLOBALID", "BR-FR-32")
+    assert rulecheck.belongs("BR-FR-MV-14-EXT-FR-FE-136", "BR-FR-MV-14")  # a named variant with hyphens
+    assert rulecheck.belongs("BR-FR-MV-BD_BT-3", "BR-FR-BD-13")  # UBL's name for BR-FR-BD-13's check
     assert not rulecheck.belongs("BR-CO-10", "BR-CO-1")
     assert not rulecheck.belongs("BR-FR-CO-05", "BR-FR")
+    assert not rulecheck.belongs("BR-FR-MV-14-EXT-FR-FE-136", "BR-FR-MV-1")
 
 
 def test_every_rule_file_is_in_the_packs(rules):

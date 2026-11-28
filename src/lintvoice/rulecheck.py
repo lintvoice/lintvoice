@@ -71,13 +71,19 @@ def contexts(xslt):
     return {rule: sorted(c) for rule, c in sorted(found.items())}
 
 
+# A rule whose check one official file reports under another name: France_RFE's UBL file reports BR-FR-BD-13's
+# check as BR-FR-MV-BD_BT-3 (its message says [BR-FR-BD-13/BT-3]).
+ALIASES = {"BR-FR-BD-13": ("BR-FR-MV-BD",)}
+
+
 def belongs(assert_id, rule):
     """Whether an official assert id is reported under a rule: the id itself, a variant per business term
-    (BR-FR-23_BT-34) or a named variant (BR-FR-32-GLOBALID)."""
-    return (
-        assert_id == rule
-        or assert_id.startswith(rule + "_")
-        or re.fullmatch(re.escape(rule) + r"-[A-Za-z]+(?:_.*)?", assert_id) is not None
+    (BR-FR-23_BT-34), a named variant (BR-FR-32-GLOBALID, BR-FR-MV-14-EXT-FR-FE-136), or an alias's (ALIASES)."""
+    return any(
+        assert_id == name
+        or assert_id.startswith(name + "_")
+        or re.fullmatch(re.escape(name) + r"-(?:[A-Za-z]+|EXT-FR-FE-\d+)(?:_.*)?", assert_id) is not None
+        for name in (rule, *ALIASES.get(rule, ()))
     )
 
 
