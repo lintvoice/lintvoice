@@ -110,8 +110,9 @@ def answer(eng, result, rule):
     if ran:
         return Answer(rule, "does-not-apply", "not-in-invoice")
     # none of the files that hold the rule ran on this invoice
+    # (the EXTENDED-CTC-FR rules run on every invoice in that profile, whatever the seller's country)
     if any(n.startswith("BR-FR rules not applied") for n in result.notes) and all(
-        f.rule_set in ("br-fr", "extended-ctc-fr") for f in holders
+        f.rule_set == "br-fr" for f in holders
     ):
         return Answer(rule, "does-not-apply", "seller-not-in-france")
     if result.document.syntax not in {f.syntax for f in holders}:

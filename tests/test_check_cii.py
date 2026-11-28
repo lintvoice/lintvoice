@@ -162,6 +162,29 @@ def test_basic_wl_profile_runs_its_own_rules(lintvoice, write):
     assert "Factur-X 1.09.2 BASIC WL" in [rs["name"] for rs in f["rule_sets"]]
 
 
+EXTENDED_CTC_FR = "urn:cen.eu:en16931:2017#conformant#urn.cpro.gouv.fr:1p0:extended-ctc-fr"
+
+
+def _rule_sets(lintvoice, path):
+    (f,) = json.loads(lintvoice("check", "--format", "json", path).out)["files"]
+    return [rs["name"] for rs in f["rule_sets"]], f["notes"]
+
+
+def test_extended_ctc_fr_gets_france_s_en16931_rules_in_place_of_the_cen_s(lintvoice, write):
+    """France_RFE's EXTENDED-CTC-FR file is the EN 16931 rules adapted to that profile (its groups of lines leave out
+    BR-CO-10, BR-S-10 and others): running the CEN's file too rejected invoices France's rules accept (0.7.0)."""
+    names, notes = _rule_sets(lintvoice, write("ext.xml", invoices.xml(invoices.french(profile=EXTENDED_CTC_FR))))
+    assert names == ["CII D22B schema", "EXTENDED-CTC-FR 1.4.0.04 (CII)", "BR-FR 1.4.0.04 (CII)"]
+    assert any(n.startswith("EN 16931 rules for an EXTENDED-CTC-FR invoice") for n in notes)
+
+
+def test_extended_ctc_fr_rules_run_for_a_foreign_seller(lintvoice, write):
+    conf = invoices.french(profile=EXTENDED_CTC_FR)
+    conf["seller"] = {**conf["seller"], "address": ("1011", "Damrak 1", "Amsterdam", "NL"), "legal_id": None}
+    names, _ = _rule_sets(lintvoice, write("ext-nl.xml", invoices.xml(conf)))
+    assert names == ["CII D22B schema", "EXTENDED-CTC-FR 1.4.0.04 (CII)"]
+
+
 def test_unknown_profile_is_said(lintvoice, write):
     r = lintvoice("check", write("u.xml", invoices.xml(invoices.french(profile="urn:example:unknown"))))
     assert "Unknown specification identifier (BT-24) 'urn:example:unknown'" in r.out

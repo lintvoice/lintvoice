@@ -142,10 +142,12 @@ Packs go to `~/.cache/lintvoice/rules` (or `$XDG_CACHE_HOME`, `$LINTVOICE_RULES_
 | --- | --- | --- |
 | Factur-X PDF, or CII with a Factur-X profile id | Factur-X 1.09.2 (BASIC WL, EN 16931, EXTENDED) | EN 16931 (except MINIMUM, BASIC WL), Factur-X profile rules, BR-FR (except MINIMUM) |
 | CII XML with `urn:cen.eu:en16931:2017` | CII D22B | EN 16931, BR-FR |
+| Factur-X PDF or CII with France's EXTENDED-CTC-FR profile id | CII D22B | EN 16931 in France's version for this profile (EXTENDED-CTC-FR 1.4.0.04), BR-FR |
 | UBL invoice or credit note | UBL 2.1 | EN 16931, BR-FR |
 
 - **BR-FR runs when the seller's country (BT-40) is FR.** `--rules en16931,factur-x,br-fr` forces it, `--rules en16931` limits the check to EN 16931.
 - **A bare CII XML gets the Factur-X profile rules only when asked** (`--rules …,factur-x`), since `urn:cen.eu:en16931:2017` is also plain CII.
+- **An EXTENDED-CTC-FR invoice gets France's version of the EN 16931 rules, in place of the CEN's file.** France_RFE derives it from the CEN's file for the profile's groups of lines (one invoice for several sellers, each with its sub-invoice): it rewrites the rules on totals and VAT for them and leaves out those they would break, such as BR-CO-10.
 
 ## Exit codes
 

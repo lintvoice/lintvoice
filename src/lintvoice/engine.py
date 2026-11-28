@@ -20,6 +20,10 @@ FACTURX_RULE_FILES = {"basicwl": "BASIC-WL", "en16931": "EN16931", "extended": "
 NOT_FULL_INVOICE = ("minimum", "basicwl")
 
 RULE_CHOICES = ("en16931", "factur-x", "br-fr")
+EXTENDED_CTC_FR_NOTE = (
+    "EN 16931 rules for an EXTENDED-CTC-FR invoice: France's version for this profile (EXTENDED-CTC-FR 1.4.0.04), "
+    "in place of the CEN's file."
+)
 
 
 @dataclass(frozen=True)
@@ -122,7 +126,20 @@ def select(doc, rules="auto"):
                     "xsd",
                 )
             )
-        if full and "en16931" in wanted:
+        if full and "en16931" in wanted and doc.profile == "extended-ctc-fr":
+            # France_RFE's EXTENDED-CTC-FR file is the EN 16931 rules for that profile: derived from the CEN's file,
+            # with the rules on totals and VAT rewritten for its groups of lines and the rules those groups would break
+            # left out. It replaces the CEN's file, as in France_RFE's own folder for the profile.
+            sets.append(
+                RuleSet(
+                    "extended-ctc-fr",
+                    "EXTENDED-CTC-FR 1.4.0.04 (CII)",
+                    "france-rfe",
+                    str(FRANCE_RFE / "CII/EXTENDED-CTC-FR/2xslt/EXTENDED-CTC-FR-CII.xslt"),
+                )
+            )
+            notes.append(EXTENDED_CTC_FR_NOTE)
+        elif full and "en16931" in wanted:
             sets.append(RuleSet("en16931", "EN 16931 1.3.17 (CII)", "en16931", "cii/xslt/EN16931-CII-validation.xslt"))
         if facturx and "factur-x" in wanted:
             if fx_dir:
@@ -147,15 +164,6 @@ def select(doc, rules="auto"):
                     str(FRANCE_RFE / "CII/EN16931/2xslt/BR-FR-Flux2-Schematron-CII.xslt"),
                 )
             )
-            if doc.profile == "extended-ctc-fr":
-                sets.append(
-                    RuleSet(
-                        "extended-ctc-fr",
-                        "EXTENDED-CTC-FR 1.4.0.04 (CII)",
-                        "france-rfe",
-                        str(FRANCE_RFE / "CII/EXTENDED-CTC-FR/2xslt/EXTENDED-CTC-FR-CII.xslt"),
-                    )
-                )
     else:
         root = etree.QName(etree.fromstring(doc.xml)).localname
         sets.append(
