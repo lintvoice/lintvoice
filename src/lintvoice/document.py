@@ -1,6 +1,8 @@
 """Read an invoice file and tell what it is: syntax (CII or UBL), profile, seller country."""
 
+import codecs
 import io
+import re
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -65,6 +67,7 @@ class Document:
     profile: str  # a key of PROFILE_LABELS
     specification_id: str
     seller_country: str | None
+    encoding: str = "UTF-8"  # as the file declares it; xml is UTF-8 whatever it was
 
     @property
     def from_pdf(self):
@@ -121,6 +124,27 @@ DOCTYPE_REFUSED = (
 )
 
 
+_DECLARED_ENCODING = re.compile(r"""^(<\?xml[^>]*?encoding\s*=\s*)(["'])[A-Za-z0-9._-]+\2""")
+
+
+def _as_utf8(data, root):
+    """The file's bytes as UTF-8, with a declaration that says so, and the encoding it had. XML allows any declared
+    encoding (ISO-8859-1, UTF-16…), and every later step reads UTF-8. The text is decoded as declared and only the
+    declaration changes, so line numbers stay the file's own."""
+    encoding = (root.getroottree().docinfo.encoding or "UTF-8").upper()
+    if encoding in ("UTF-8", "US-ASCII", "ASCII"):
+        return data.lstrip(b"\xef\xbb\xbf"), "UTF-8"  # ASCII bytes are UTF-8 as they are
+    try:
+        text = data.decode("utf-16" if encoding.startswith("UTF-16") else codecs.lookup(encoding).name)
+    except (LookupError, UnicodeError):
+        # an encoding libxml2 reads and Python does not: the file is written out again from the tree
+        return etree.tostring(root.getroottree(), encoding="UTF-8", xml_declaration=True), encoding
+    text = _DECLARED_ENCODING.sub(
+        lambda m: f"{m.group(1)}{m.group(2)}UTF-8{m.group(2)}", text.lstrip("\ufeff"), count=1
+    )
+    return text.encode("utf-8"), encoding
+
+
 def attached_xml(path):
     """The invoice XML attached to a Factur-X, ZUGFeRD or XRechnung PDF, as its bytes, and the attachment's name."""
     data = Path(path).read_bytes()
@@ -138,7 +162,7 @@ def load(path):
         source = f"PDF ({name})"
     try:
         root = etree.fromstring(data.lstrip(b"\xef\xbb\xbf"), PARSER)
-    except etree.XMLSyntaxError as e:
+    except (etree.XMLSyntaxError, LookupError) as e:  # LookupError: a declared encoding nobody knows
         raise NotAnInvoice(f"not well-formed XML ({e})") from e
     info = root.getroottree().docinfo
     if info.doctype or info.internalDTD is not None or info.externalDTD is not None:
@@ -163,6 +187,7 @@ def load(path):
     else:
         raise NotAnInvoiceXml(f"not a CII or UBL invoice (root element {etree.QName(root).localname!r})")
     spec = spec.strip()
+    data, encoding = _as_utf8(data, root)
     return Document(
         path=path,
         xml=data,
@@ -171,4 +196,5 @@ def load(path):
         profile=_profile(spec),
         specification_id=spec,
         seller_country=country.strip() or None,
+        encoding=encoding,
     )

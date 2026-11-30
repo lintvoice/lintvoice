@@ -218,6 +218,7 @@ Packs go to `~/.cache/lintvoice/rules` (or `$XDG_CACHE_HOME`, `$LINTVOICE_RULES_
 | UBL invoice or credit note | UBL 2.1 | EN 16931, BR-FR |
 
 - **BR-FR runs when the seller's country (BT-40) is FR.** `--rules en16931,factur-x,br-fr` forces it, `--rules en16931` limits the check to EN 16931.
+- **A file is read in the encoding it declares** (UTF-8, ISO-8859-1, UTF-16…), as XML allows. XRechnung and Peppol ask for UTF-8: a note says so when such an invoice uses another encoding, since no rule file can check it.
 - **A bare CII XML gets the Factur-X profile rules only when asked** (`--rules …,factur-x`), since `urn:cen.eu:en16931:2017` is also plain CII.
 - **An EXTENDED-CTC-FR invoice gets France's version of the EN 16931 rules, in place of the CEN's file.** France_RFE derives it from the CEN's file for the profile's groups of lines (one invoice for several sellers, each with its sub-invoice): it rewrites the rules on totals and VAT for them and leaves out those they would break, such as BR-CO-10.
 

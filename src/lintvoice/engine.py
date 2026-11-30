@@ -83,6 +83,11 @@ def _fx_profile_label(profile):
     return {"basicwl": "BASIC WL", "en16931": "EN 16931", "extended": "EXTENDED"}[profile]
 
 
+# XRechnung 3.0.2 (section 6.1) and the Peppol Network Policy 1.0.0 (rule XML-1) ask for UTF-8. No rule file can
+# check an encoding, so a note says it.
+UTF8_ONLY = {"xrechnung": "XRechnung", "peppol": "Peppol"}
+
+
 def select(doc, rules="auto"):
     """Return (rule sets, notes) for this document. rules: "auto" or a set of RULE_CHOICES."""
     notes = []
@@ -191,6 +196,8 @@ def select(doc, rules="auto"):
         notes.append(f"{name} rules are not in this version: only EN 16931 was checked.")
     if doc.profile == "unknown":
         notes.append(f"Unknown specification identifier (BT-24) {doc.specification_id!r}: EN 16931 rules only.")
+    if doc.encoding != "UTF-8" and doc.profile in UTF8_ONLY:
+        notes.append(f"This file is encoded in {doc.encoding}: {UTF8_ONLY[doc.profile]} asks for UTF-8.")
     return sets, notes
 
 

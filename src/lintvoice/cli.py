@@ -19,6 +19,10 @@ from . import __version__, document, engine, formats, report, rulecheck, rulepac
 EXIT_OK, EXIT_ERRORS, EXIT_UNREADABLE, EXIT_NO_RULES, EXIT_INCOMPLETE = 0, 1, 2, 3, 4
 EXIT_INTERRUPTED = 130  # 128 + SIGINT, what a shell reports for a command stopped with Ctrl-C
 INVOICE_SUFFIXES = {".xml", ".pdf"}
+UNEXPECTED = (
+    "could not be checked: lintvoice stopped on this file with an unexpected error. "
+    "Please report it: https://github.com/lintvoice/lintvoice/issues"
+)
 
 
 def _files(paths):
@@ -99,6 +103,11 @@ def cmd_check(args, out):
         except (document.NotAnInvoice, IsADirectoryError, PermissionError) as e:
             failures.append((path, str(e)))
             blocks.append(report.text_error(path, str(e), style))
+            continue
+        except Exception as e:  # a defect of ours on this file: never a traceback that a script reads as a verdict
+            message = f"{UNEXPECTED} ({type(e).__name__}: {e})"
+            failures.append((path, message))
+            blocks.append(report.text_error(path, message, style))
             continue
         result.answers = [rulecheck.answer(eng, result, rule) for rule in asked]
         results.append(result)
