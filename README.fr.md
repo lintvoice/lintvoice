@@ -1,10 +1,12 @@
 <a href="https://lintvoice.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lintvoice.com/static/logo/lintvoice-wordmark-dark.svg"><img src="https://lintvoice.com/static/logo/lintvoice-wordmark-light.svg" alt="lintvoice" width="160"></picture></a>
 
-# Vérifiez, comprenez et corrigez vos factures électroniques
+# Repérez les factures invalides dans votre CI, en une commande
 
 [Read in English](README.md)
 
-lintvoice applique les règles officielles à vos factures électroniques : celles de la norme européenne, puis celles de chaque pays, à commencer par la France. Repérez les factures invalides dans votre CI, en une commande, sans Java, sans serveur et sans compte : vos factures ne sont envoyées nulle part.
+lintvoice applique les règles officielles à vos factures électroniques : celles de la norme européenne, puis celles de chaque pays, à commencer par la France. Tout se passe hors ligne, sans Java, sans serveur et sans compte : vos factures ne sont envoyées nulle part.
+
+**Jamais de « aucune erreur » à tort.** Quand un jeu de règles n'a pas pu s'exécuter sur un fichier, lintvoice sort avec le code 4 et dit que la vérification est incomplète ([codes de sortie](README.md#exit-codes)).
 
 Chaque règle en échec est nommée, avec son message officiel et, pour les totaux et la TVA, le calcul fait avec les valeurs de votre facture. Sur [lintvoice.com](https://lintvoice.com/fr/regles/), la page d'une règle dit en mots simples ce qu'elle vérifie et comment corriger une facture qui y échoue.
 

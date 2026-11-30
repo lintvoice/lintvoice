@@ -1,10 +1,12 @@
 <a href="https://lintvoice.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://lintvoice.com/static/logo/lintvoice-wordmark-dark.svg"><img src="https://lintvoice.com/static/logo/lintvoice-wordmark-light.svg" alt="lintvoice" width="160"></picture></a>
 
-# Check, understand and fix your e-invoices
+# Catch invalid e-invoices in your CI, in one command
 
 [Lire en français](README.fr.md)
 
-lintvoice runs the official rules on your e-invoices: the European standard's, then each country's, starting with France. Catch invalid invoices in your CI, in one command, with no Java, no server and no account: your invoices are never sent anywhere.
+lintvoice runs the official rules on your e-invoices: the European standard's, then each country's, starting with France. It works offline, with no Java, no server and no account: your invoices are never sent anywhere.
+
+**Never a false all-clear.** When a rule set could not run on a file, lintvoice exits with code 4 and says the check is incomplete instead of "no errors" ([exit codes](#exit-codes)).
 
 Each failing rule is named, with its official message and, for the totals and VAT, the computation with your invoice's own values. On [lintvoice.com](https://lintvoice.com/rules/), a rule's page says in plain words what it checks and how to fix an invoice that fails it.
 
