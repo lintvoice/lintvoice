@@ -1,0 +1,55 @@
+name: lintvoice
+description: Check e-invoices against the official rules (EN 16931, Factur-X / ZUGFeRD, French BR-FR), offline
+branding:
+  icon: check-square
+  color: blue
+inputs:
+  paths:
+    description: The files or folders to check, separated by spaces (folders - every .xml and .pdf inside)
+    required: true
+  version:
+    description: The lintvoice version to run. Default - the version of this action's tag (v1.2.3), else the latest
+    default: ""
+  fail-on:
+    description: What fails the step - error (default) or warning
+    default: error
+  sarif:
+    description: A file to write a SARIF 2.1.0 report to, for GitHub code scanning, in place of the annotations (optional)
+    default: ""
+runs:
+  using: composite
+  steps:
+    # Actions are pinned to commit SHAs (a tag can be moved); the comment gives the version.
+    - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+    - id: version
+      shell: bash
+      env:
+        ASKED: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        if [ -n "$ASKED" ]; then version="$ASKED"
+        elif printf '%s' "$ACTION_REF" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$'; then version="${ACTION_REF#v}"
+        else version=""; fi
+        printf '%s' "$version" | grep -Eq '^[0-9A-Za-z.]*$' || { echo "::error::not a version: $version"; exit 2; }
+        echo "package=lintvoice${version:+==$version}" >> "$GITHUB_OUTPUT"
+        echo "key=${version:-latest}" >> "$GITHUB_OUTPUT"
+    # The official rule packs, downloaded once per version and kept: later runs check offline.
+    - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ~/.cache/lintvoice
+        key: lintvoice-rules-${{ steps.version.outputs.key }}
+    - shell: bash
+      env:
+        PACKAGE: ${{ steps.version.outputs.package }}
+      run: uvx --from "$PACKAGE" lintvoice rules install
+    - shell: bash
+      env:
+        PACKAGE: ${{ steps.version.outputs.package }}
+        PATHS: ${{ inputs.paths }}
+        FAIL_ON: ${{ inputs.fail-on }}
+        SARIF: ${{ inputs.sarif }}
+      run: |
+        set -f  # the paths are split on spaces, and nothing in them is expanded
+        if [ -n "$SARIF" ]; then set -- --format sarif --output "$SARIF"; else set -- --format github; fi
+        # shellcheck disable=SC2086
+        uvx --from "$PACKAGE" lintvoice check "$@" --fail-on "$FAIL_ON" -- $PATHS

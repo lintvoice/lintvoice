@@ -165,6 +165,18 @@ lintvoice check invoices/ --format sarif --output lintvoice.sarif
 A failing rule points at its line in an XML invoice. An invoice inside a PDF has no line to point at: the report
 names the file.
 
+On GitHub, the same as an action (it installs lintvoice, caches the rule packs and annotates the run):
+
+```yaml
+      - uses: lintvoice/lintvoice@<version tag>
+        with:
+          paths: invoices/
+```
+
+With `sarif: lintvoice.sarif`, it writes a SARIF report in place of the annotations, for GitHub code scanning: add
+`github/codeql-action/upload-sarif@v4` with `sarif_file: lintvoice.sarif` and `if: always()` as the next step, in a
+job that has the `security-events: write` permission.
+
 - **Name the folder that holds your invoices,** not `.`: GitLab only caches folders inside the project, and the rule
   packs come with the official example invoices, which a check of the whole project would read too.
 - **The log names what judged the invoices:** the report's first line gives the version of lintvoice and of each rule
