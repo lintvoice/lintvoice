@@ -147,6 +147,24 @@ invoices:
     - lintvoice check invoices/
 ```
 
+Reports a CI system shows where you review the change, with `--format`:
+
+| Format | For | What you get |
+| --- | --- | --- |
+| `github` | a GitHub Actions run | an annotation per failing rule and file, on the run and on the pull request's files |
+| `sarif` | GitHub code scanning, and other SARIF 2.1.0 readers | one result per place a rule fails |
+| `junit` | any system that reads JUnit XML | one test case per file |
+| `gitlab` | GitLab merge requests | a Code Quality report |
+
+`--output FILE` writes the report to a file; the text report still goes to the log:
+
+```sh
+lintvoice check invoices/ --format sarif --output lintvoice.sarif
+```
+
+A failing rule points at its line in an XML invoice. An invoice inside a PDF has no line to point at: the report
+names the file.
+
 - **Name the folder that holds your invoices,** not `.`: GitLab only caches folders inside the project, and the rule
   packs come with the official example invoices, which a check of the whole project would read too.
 - **The log names what judged the invoices:** the report's first line gives the version of lintvoice and of each rule

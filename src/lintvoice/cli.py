@@ -14,7 +14,7 @@ import os
 import sys
 from pathlib import Path
 
-from . import __version__, document, engine, report, rulecheck, rulepacks
+from . import __version__, document, engine, formats, report, rulecheck, rulepacks
 
 EXIT_OK, EXIT_ERRORS, EXIT_UNREADABLE, EXIT_NO_RULES, EXIT_INCOMPLETE = 0, 1, 2, 3, 4
 EXIT_INTERRUPTED = 130  # 128 + SIGINT, what a shell reports for a command stopped with Ctrl-C
@@ -66,7 +66,8 @@ def _use_color(stream, choice):
 
 def cmd_check(args, out):
     root = rulepacks.rules_dir(args.rules_dir)
-    style = report.Style(_use_color(out, args.color) and args.format == "text")
+    # The text report is written when it is the format asked, or next to a report that goes to a file (--output).
+    style = report.Style(_use_color(out, args.color) and (args.format == "text" or bool(args.output)))
     try:
         rulepacks.require(root)
     except rulepacks.RulesNotInstalled as e:
@@ -114,26 +115,39 @@ def cmd_check(args, out):
         failed = any(r.errors or (strict and r.warnings) for r in results)
         incomplete = any(r.not_run for r in results)
     code = EXIT_UNREADABLE if failures else EXIT_ERRORS if failed else EXIT_INCOMPLETE if incomplete else EXIT_OK
-    if args.format == "json":
-        print(report.json_report(results, failures, code, skipped, args.fail_on), file=out)
+    used = [rs for r in results for rs in r.rule_sets]
+    text = [report.header(used, style)]
+    for b in blocks:
+        text += ["", b]
+    text.append("")
+    if skipped:
+        names = ", ".join(report.plain(s) for s in skipped[:3]) + (
+            f" and {len(skipped) - 3} more" if len(skipped) > 3 else ""
+        )
+        text.append(
+            style.dim(
+                f"Skipped {len(skipped)} XML file{'s' * (len(skipped) != 1)} that {'are' if len(skipped) != 1 else 'is'} not an invoice: {names}"
+            )
+        )
+    text.append(report.footer(results, failures, style, strict=strict))
+    text = "\n".join(text)
+    if args.format == "text":
+        body = text
+    elif args.format == "json":
+        body = report.json_report(results, failures, code, skipped, args.fail_on)
     else:
-        used = [rs for r in results for rs in r.rule_sets]
-        print(report.header(used, style), file=out)
-        for b in blocks:
-            print("", file=out)
-            print(b, file=out)
-        print("", file=out)
-        if skipped:
-            names = ", ".join(report.plain(s) for s in skipped[:3]) + (
-                f" and {len(skipped) - 3} more" if len(skipped) > 3 else ""
-            )
-            print(
-                style.dim(
-                    f"Skipped {len(skipped)} XML file{'s' * (len(skipped) != 1)} that {'are' if len(skipped) != 1 else 'is'} not an invoice: {names}"
-                ),
-                file=out,
-            )
-        print(report.footer(results, failures, style, strict=strict), file=out)
+        body = formats.RENDER[args.format](results, failures, strict)
+    if args.output:  # the report to the file, and the text report on the standard output: a CI log stays readable
+        try:
+            Path(args.output).write_text(body + "\n", encoding="utf-8")
+        except OSError as e:
+            print(f"lintvoice: cannot write {args.output}: {e.strerror or e}", file=sys.stderr)
+            return EXIT_UNREADABLE
+        print(text, file=out)
+    elif args.format == "github":  # annotations, then the count: the log says how the run ended
+        print(body + "\n" * bool(body) + report.footer(results, failures, style, strict=strict), file=out)
+    else:
+        print(body, file=out)
     return code
 
 
@@ -257,7 +271,19 @@ def parser():
         default="error",
         help="what fails the run with exit code 1: error (default), or warning (errors and warnings)",
     )
-    check.add_argument("--format", choices=("text", "json"), default="text")
+    check.add_argument(
+        "--format",
+        choices=("text", "json", "github", "sarif", "junit", "gitlab"),
+        default="text",
+        help="text (default); json; github: annotations in a GitHub Actions run; sarif: SARIF 2.1.0, for GitHub code "
+        "scanning; junit: JUnit XML, one test case per file; gitlab: GitLab Code Quality",
+    )
+    check.add_argument(
+        "-o",
+        "--output",
+        metavar="FILE",
+        help="write the report to FILE; the text report still goes to the standard output",
+    )
     check.add_argument("-v", "--verbose", action="store_true", help="full messages and every location")
     check.add_argument("-q", "--quiet", action="store_true", help="only list files with errors or an incomplete check")
     check.add_argument("--color", choices=("auto", "always", "never"), default="auto")
