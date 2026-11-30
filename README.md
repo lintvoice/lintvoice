@@ -115,7 +115,7 @@ on: [push, pull_request]
 permissions:
   contents: read
 env:
-  LINTVOICE_VERSION: "0.7.0"  # the version you tested
+  LINTVOICE_VERSION: "0.8.0"  # the version you tested
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -136,7 +136,7 @@ GitLab CI:
 invoices:
   image: python:3.13-slim
   variables:
-    LINTVOICE_VERSION: "0.7.0"  # the version you tested
+    LINTVOICE_VERSION: "0.8.0"  # the version you tested
     LINTVOICE_RULES_DIR: "$CI_PROJECT_DIR/.lintvoice-rules"
   cache:
     key: lintvoice-rules-$LINTVOICE_VERSION
