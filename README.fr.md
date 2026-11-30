@@ -36,6 +36,8 @@ Pour une seule règle, `lintvoice check --rule BR-CO-15 facture.pdf` répond pou
 
 `lintvoice extract facture.pdf` écrit le XML joint au PDF, les données électroniques de la facture, celles que vérifient les règles, dans `facture.xml`.
 
+En CI, `lintvoice check` sort avec le code 1 dès qu'un fichier a des erreurs, et le job échoue ; `--fail-on warning` le fait aussi échouer sur les avertissements. Des exemples pour GitHub Actions et GitLab CI, avec les jeux de règles mis en cache : [README.md](README.md#in-ci).
+
 Détails (jeux de règles, licences, codes de sortie, limites) : [README.md](README.md).
 
 ## Depuis un agent de code

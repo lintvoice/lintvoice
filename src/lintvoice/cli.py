@@ -1,8 +1,9 @@
 """Command line: lintvoice check FILE..., lintvoice extract PDF..., lintvoice rules list|install.
 
-Exit codes: 0 no errors, 1 errors found, 2 a file could not be read as an invoice (for extract: a PDF holds no invoice
-XML, or the file to write exists and differs), 3 rule packs missing,
-4 no errors found but a rule set could not run on a file (an error inside the official rule file).
+Exit codes: 0 no errors, 1 errors found (with --fail-on warning: errors or warnings), 2 a file could not be read as an
+invoice (for extract: a PDF holds no invoice XML, or the file to write exists and differs), 3 rule packs missing,
+4 no errors found but a rule set could not run on a file (an error inside the official rule file), 130 interrupted
+(Ctrl-C).
 With --rule, the codes speak of the rules asked: 1 one of them fails, 4 one of them could not be checked.
 XML files found while walking a directory are skipped when they are not invoices (a build.xml, a config file);
 a file named on the command line must be an invoice.
@@ -16,6 +17,7 @@ from pathlib import Path
 from . import __version__, document, engine, report, rulecheck, rulepacks
 
 EXIT_OK, EXIT_ERRORS, EXIT_UNREADABLE, EXIT_NO_RULES, EXIT_INCOMPLETE = 0, 1, 2, 3, 4
+EXIT_INTERRUPTED = 130  # 128 + SIGINT, what a shell reports for a command stopped with Ctrl-C
 INVOICE_SUFFIXES = {".xml", ".pdf"}
 
 
@@ -55,9 +57,11 @@ def _engine(root):
 
 
 def _use_color(stream, choice):
+    """auto: colour on a terminal, unless NO_COLOR is set and not empty (https://no-color.org) or the terminal says it
+    cannot show any (TERM=dumb)."""
     if choice != "auto":
         return choice == "always"
-    return stream.isatty() and "NO_COLOR" not in os.environ
+    return stream.isatty() and not os.environ.get("NO_COLOR") and os.environ.get("TERM") != "dumb"
 
 
 def cmd_check(args, out):
@@ -75,6 +79,7 @@ def cmd_check(args, out):
             print(f"lintvoice: no rule {rule} in the official rule files", file=sys.stderr)
             return EXIT_UNREADABLE
     results, failures, skipped, blocks = [], [], [], []
+    strict = args.fail_on == "warning"  # a warning fails the run, like an error
     for path, named in _files(args.paths):
         try:
             doc = document.load(path)
@@ -96,20 +101,21 @@ def cmd_check(args, out):
             continue
         result.answers = [rulecheck.answer(eng, result, rule) for rule in asked]
         results.append(result)
-        if not (args.quiet and not result.errors and not result.not_run):
-            blocks.append(report.text_result(result, style, verbose=args.verbose))
+        if not (args.quiet and not result.errors and not result.not_run and not (strict and result.warnings)):
+            blocks.append(report.text_result(result, style, verbose=args.verbose, strict=strict))
     if not results and not failures:
         what = f"only {len(skipped)} XML file(s) that are not invoices" if skipped else "no .xml or .pdf file"
         print(f"lintvoice: {what} found in the given paths", file=sys.stderr)
         return EXIT_UNREADABLE
     if asked:  # the codes speak of the rules asked
         answers = [a.answer for r in results for a in r.answers]
-        failed, incomplete = "fails" in answers, "not-checked" in answers
+        failed, incomplete = "fails" in answers or (strict and "warns" in answers), "not-checked" in answers
     else:
-        failed, incomplete = any(r.errors for r in results), any(r.not_run for r in results)
+        failed = any(r.errors or (strict and r.warnings) for r in results)
+        incomplete = any(r.not_run for r in results)
     code = EXIT_UNREADABLE if failures else EXIT_ERRORS if failed else EXIT_INCOMPLETE if incomplete else EXIT_OK
     if args.format == "json":
-        print(report.json_report(results, failures, code, skipped), file=out)
+        print(report.json_report(results, failures, code, skipped, args.fail_on), file=out)
     else:
         used = [rs for r in results for rs in r.rule_sets]
         print(report.header(used, style), file=out)
@@ -127,7 +133,7 @@ def cmd_check(args, out):
                 ),
                 file=out,
             )
-        print(report.footer(results, failures, style), file=out)
+        print(report.footer(results, failures, style, strict=strict), file=out)
     return code
 
 
@@ -198,12 +204,38 @@ def cmd_rules_install(args, out):
     return EXIT_OK
 
 
+EXAMPLES = """examples:
+  lintvoice rules install                          once: download the pinned rule packs
+  lintvoice check invoice.pdf                      one file
+  lintvoice check invoices/ --format json          every .xml and .pdf in a folder, as JSON
+  lintvoice check --fail-on warning invoice.xml    warnings fail the run too
+  lintvoice check --rule BR-CO-15 invoice.pdf      the answer for one rule
+  lintvoice extract invoice.pdf                    write the XML attached to the PDF
+"""
+
+
+def _version():
+    """The version, and the rule packs it runs: a CI log should show what judged the invoice."""
+    packs = ", ".join(f"{p.id} {p.version}" for p in rulepacks.PACKS.values())
+    return f"lintvoice {__version__}\nrule packs: {packs}"
+
+
 def parser():
-    p = argparse.ArgumentParser(prog="lintvoice", description="Offline e-invoice validator: EN 16931, Factur-X, BR-FR.")
-    p.add_argument("--version", action="version", version=f"lintvoice {__version__}")
+    p = argparse.ArgumentParser(
+        prog="lintvoice",
+        description="Offline e-invoice validator: EN 16931, Factur-X, BR-FR.",
+        epilog=EXAMPLES,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
+    p.add_argument("--version", action="version", version=_version())
     sub = p.add_subparsers(dest="command", required=True)
 
-    check = sub.add_parser("check", help="check invoice files (CII or UBL XML, Factur-X PDF)")
+    check = sub.add_parser(
+        "check",
+        help="check invoice files (CII or UBL XML, Factur-X PDF)",
+        epilog="\n".join(line for line in EXAMPLES.splitlines() if "extract" not in line),
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+    )
     check.add_argument("paths", nargs="+", help="files or directories (directories: every .xml and .pdf inside)")
     check.add_argument(
         "--rules",
@@ -218,6 +250,12 @@ def parser():
         metavar="ID",
         help="the answer for one business rule (BR-CO-15): it fails, finds no error, does not apply and why, or could "
         "not be checked; may be given several times",
+    )
+    check.add_argument(
+        "--fail-on",
+        choices=("error", "warning"),
+        default="error",
+        help="what fails the run with exit code 1: error (default), or warning (errors and warnings)",
     )
     check.add_argument("--format", choices=("text", "json"), default="text")
     check.add_argument("-v", "--verbose", action="store_true", help="full messages and every location")
@@ -262,7 +300,11 @@ def _utf8_when_not_a_terminal():
 def main(argv=None, out=None):
     _utf8_when_not_a_terminal()
     args = parser().parse_args(argv)
-    return args.func(args, out or sys.stdout)
+    try:
+        return args.func(args, out or sys.stdout)
+    except KeyboardInterrupt:  # Ctrl-C: stop at once, with the shell's own code and no traceback
+        print("lintvoice: interrupted", file=sys.stderr)
+        return EXIT_INTERRUPTED
 
 
 if __name__ == "__main__":

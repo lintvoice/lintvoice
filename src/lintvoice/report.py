@@ -7,6 +7,10 @@ from dataclasses import dataclass
 
 from . import __version__, explain, rulecheck
 
+# The JSON report's shape. It grows by additions within one number; a field that is renamed, removed or changes
+# meaning raises it.
+FORMAT_VERSION = 1
+
 # Schema errors come last: a missing element often shows up as a confusing "element not expected".
 LAYER_ORDER = {"en16931": 0, "factur-x": 1, "br-fr": 2, "extended-ctc-fr": 3, "xsd": 4}
 SEVERITY_ORDER = {"error": 0, "warning": 1}
@@ -129,16 +133,17 @@ def computation_line(calc):
     )
 
 
-def text_result(result, style, verbose=False, width=100):
+def text_result(result, style, verbose=False, width=100, strict=False):
+    """strict: warnings fail the file too (--fail-on warning)."""
     doc = result.document
     values = _values(result)
     asked = result.answers
     listed = [f for f in result.findings if _mine(result, f.rule)] if asked else result.findings
     if asked:  # the rules asked first; the rest in one line
         answers = {a.answer for a in asked}
-        bad, unsure = "fails" in answers, "not-checked" in answers
+        bad, unsure = "fails" in answers or (strict and "warns" in answers), "not-checked" in answers
     else:
-        bad, unsure = bool(result.errors), bool(result.not_run)
+        bad, unsure = bool(result.errors or (strict and result.warnings)), bool(result.not_run)
     mark = style.red("✗") if bad else style.yellow("!") if unsure else style.green("✓")
     lines = [f"{mark} {style.bold(plain(doc.path))}", f"  {plain(doc.label)}"]
     lines += [f"  {style.dim(plain(n))}" for n in result.notes]
@@ -199,28 +204,43 @@ def header(rule_sets, style):
     return style.dim(f"lintvoice {__version__} · {names}") if names else style.dim(f"lintvoice {__version__}")
 
 
-def footer(results, failures, style):
+def footer(results, failures, style, strict=False):
+    """strict (--fail-on warning): files with warnings and no error are counted apart, and the line says that they
+    fail the run."""
     total = len(results) + len(failures)
     bad = sum(1 for r in results if r.errors)
-    incomplete = sum(1 for r in results if r.not_run and not r.errors)
+    warned = sum(1 for r in results if strict and r.warnings and not r.errors)
+    incomplete = sum(1 for r in results if r.not_run and not r.errors and not (strict and r.warnings))
     parts = [f"{total} file{'s' * (total != 1)} checked", f"{bad} with errors"]
+    if strict:
+        parts.append(f"{warned} with warnings only")
     if incomplete:
         parts.append(f"{incomplete} incomplete")
-    parts.append(f"{len(results) - bad - incomplete} without")
+    parts.append(f"{len(results) - bad - warned - incomplete} without")
     if failures:
         parts.append(f"{len(failures)} unreadable")
-    return style.bold(": ".join([parts[0], ", ".join(parts[1:])]) + ".")
+    line = ": ".join([parts[0], ", ".join(parts[1:])]) + "."
+    if warned:
+        line += " Warnings fail this run (--fail-on warning)."
+    return style.bold(line)
 
 
-def json_report(results, failures, exit_code, skipped=()):
-    files = []
+def json_report(results, failures, exit_code, skipped=(), fail_on="error"):
+    files, strict = [], fail_on == "warning"
     for r in results:
         d = r.document
         values = _values(r)
         files.append(
             {
                 "path": str(d.path),
-                "status": "errors" if r.errors else "incomplete" if r.not_run else "ok",
+                # "warnings" only with --fail-on warning: without it, a file with warnings and no error is "ok"
+                "status": "errors"
+                if r.errors
+                else "warnings"
+                if strict and r.warnings
+                else "incomplete"
+                if r.not_run
+                else "ok",
                 "document": {
                     "syntax": d.syntax,
                     "profile": d.profile,
@@ -256,7 +276,14 @@ def json_report(results, failures, exit_code, skipped=()):
     for path, message in failures:
         files.append({"path": str(path), "status": "unreadable", "error": message})
     return json.dumps(
-        {"lintvoice": __version__, "exit_code": exit_code, "files": files, "skipped": [str(s) for s in skipped]},
+        {
+            "format_version": FORMAT_VERSION,
+            "lintvoice": __version__,
+            "exit_code": exit_code,
+            "fail_on": fail_on,  # "warning": a file with warnings and no error also gives exit code 1
+            "files": files,
+            "skipped": [str(s) for s in skipped],
+        },
         indent=2,
         ensure_ascii=False,
     )

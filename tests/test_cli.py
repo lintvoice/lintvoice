@@ -3,13 +3,20 @@
 import subprocess
 import sys
 
-from lintvoice import __version__, rulepacks
+from lintvoice import __version__, cli, document, rulepacks
 
 
 def test_version(lintvoice):
     r = lintvoice("--version")
     assert r.code == 0
     assert f"lintvoice {__version__}" in r.out
+
+
+def test_version_names_the_rule_packs(lintvoice):
+    """A CI log should show what judged the invoice."""
+    out = lintvoice("--version").out
+    for pack in rulepacks.PACKS.values():
+        assert f"{pack.id} {pack.version}" in out
 
 
 def test_module_entry_point_runs():
@@ -22,6 +29,42 @@ def test_help_lists_the_commands(lintvoice):
     r = lintvoice("--help")
     assert r.code == 0
     assert "check" in r.out and "rules" in r.out
+
+
+def test_help_shows_examples(lintvoice):
+    for args in (["--help"], ["check", "--help"]):
+        out = lintvoice(*args).out
+        assert "examples:" in out and "lintvoice check invoice.pdf" in out and "--fail-on warning" in out
+
+
+def test_ctrl_c_exits_with_130_and_no_traceback(lintvoice, write, monkeypatch):
+    def interrupted(path):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(document, "load", interrupted)
+    r = lintvoice("check", write("a.xml", "<a/>"))
+    assert r.code == 130
+    assert r.err == "lintvoice: interrupted\n"
+
+
+class _Terminal:
+    def isatty(self):
+        return True
+
+
+def test_colour_follows_no_color_and_term(monkeypatch):
+    """Colour on a terminal; off when NO_COLOR is set and not empty (https://no-color.org) or when TERM is dumb."""
+    monkeypatch.setenv("TERM", "xterm-256color")
+    assert cli._use_color(_Terminal(), "auto")
+    monkeypatch.setenv("NO_COLOR", "")
+    assert cli._use_color(_Terminal(), "auto")
+    monkeypatch.setenv("NO_COLOR", "1")
+    assert not cli._use_color(_Terminal(), "auto")
+    assert cli._use_color(_Terminal(), "always")
+    monkeypatch.delenv("NO_COLOR")
+    monkeypatch.setenv("TERM", "dumb")
+    assert not cli._use_color(_Terminal(), "auto")
+    assert cli._use_color(_Terminal(), "always")
 
 
 def test_check_needs_a_path(lintvoice):

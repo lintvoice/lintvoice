@@ -102,6 +102,60 @@ not hold what it checks. In JSON, each file carries `rules`: for each rule asked
 
 `lintvoice extract invoice.pdf` writes the XML attached to the PDF, the invoice's electronic data that the rules check, to `invoice.xml`.
 
+## In CI
+
+`lintvoice check` exits with 1 when a file has errors, so the job fails. `--fail-on warning` makes warnings fail it
+too. The rule packs are downloaded once and cached, and every later run checks offline.
+
+GitHub Actions:
+
+```yaml
+name: invoices
+on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  LINTVOICE_VERSION: "0.7.0"  # the version you tested
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/lintvoice
+          key: lintvoice-rules-${{ env.LINTVOICE_VERSION }}
+      - run: uvx "lintvoice@$LINTVOICE_VERSION" rules install
+      - run: uvx "lintvoice@$LINTVOICE_VERSION" check invoices/
+```
+
+GitLab CI:
+
+```yaml
+invoices:
+  image: python:3.13-slim
+  variables:
+    LINTVOICE_VERSION: "0.7.0"  # the version you tested
+    LINTVOICE_RULES_DIR: "$CI_PROJECT_DIR/.lintvoice-rules"
+  cache:
+    key: lintvoice-rules-$LINTVOICE_VERSION
+    paths: [.lintvoice-rules/]
+  script:
+    - pip install "lintvoice==$LINTVOICE_VERSION"
+    - lintvoice rules install
+    - lintvoice check invoices/
+```
+
+- **Name the folder that holds your invoices,** not `.`: GitLab only caches folders inside the project, and the rule
+  packs come with the official example invoices, which a check of the whole project would read too.
+- **The log names what judged the invoices:** the report's first line gives the version of lintvoice and of each rule
+  set that ran, and `lintvoice --version` lists the pinned rule packs.
+- **For a script,** `--format json` writes the same report as JSON. Its `format_version` (1 today) changes only when a
+  field is renamed, removed or changes meaning; new fields may appear within a version. `exit_code` and `fail_on` say
+  how the run ended, and each file has a `status`: `ok`, `errors`, `incomplete`, `unreadable`, and `warnings` with
+  `--fail-on warning`.
+
 ## From a coding agent
 
 A skill ([Agent Skills](https://agentskills.io) format) tells a coding agent when to run lintvoice, how to read
@@ -153,11 +207,12 @@ Packs go to `~/.cache/lintvoice/rules` (or `$XDG_CACHE_HOME`, `$LINTVOICE_RULES_
 
 | Code | Meaning |
 | --- | --- |
-| 0 | No errors (warnings do not change the exit code) |
-| 1 | At least one file has errors |
+| 0 | No errors (warnings do not change the exit code, unless `--fail-on warning`) |
+| 1 | At least one file has errors, or warnings with `--fail-on warning` |
 | 2 | A file could not be read as an invoice, no file was found, or a rule asked with `--rule` is not in the official rule files |
 | 3 | Rule packs are not installed |
 | 4 | No errors found, but a rule set could not run on a file: its official rule file stopped with an error. The check is incomplete, so lintvoice does not say "no errors" |
+| 130 | Interrupted (Ctrl-C) |
 
 With `--rule`, the codes speak of the rules asked: 1 when one of them fails, 4 when one of them could not be checked.
 
