@@ -294,16 +294,16 @@ wheels = [
 
 [[package]]
 name = "invoice-examples"
-version = "0.4.0"
+version = "0.9.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "lxml" },
     { name = "pypdf" },
     { name = "reportlab" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/2f/2f/b4b4003e5c97ab9c143314633f9e3259fae1661b00517fdd20d3184ccbfb/invoice_examples-0.4.0.tar.gz", hash = "sha256:a4345d76c2d78c745e73abf672a4eb9ba81dc18ad084bfd0c7eee219f95cbde4", size = 5807432, upload-time = "2026-11-18T18:02:45.492Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/33/be/18111d04f2a6877ed68d143bedc7a456fa6c4e95fcea6aef1383438120a8/invoice_examples-0.9.0.tar.gz", hash = "sha256:4a89153bf7f68bb6c703be95fb3326d53667dfef2539faa39b811c7c82634d99", size = 26299911, upload-time = "2026-11-27T17:49:22.427Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/04/32/1200e7a677fdca816b020bb71b0739360bb04f739559857a44c48f762687/invoice_examples-0.4.0-py3-none-any.whl", hash = "sha256:fef0d0bbd988e1137f78bd86ff6a715b5eef3d421c6fc2967fcba976bb6a9e2c", size = 282410, upload-time = "2026-11-18T18:02:43.564Z" },
+    { url = "https://files.pythonhosted.org/packages/ef/18/cadd3fd3986a3443ce13deebf2838e0dec4b18bce3b12ee0bc00d8540926/invoice_examples-0.9.0-py3-none-any.whl", hash = "sha256:0bec98967bbb0b4f0fb78356eeca394fcb806cd2c9e75b010419901a2004d710", size = 318204, upload-time = "2026-11-27T17:49:20.463Z" },
 ]
 
 [[package]]
@@ -333,7 +333,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "hypothesis", marker = "python_full_version >= '3.11'", specifier = "==6.170.15" },
-    { name = "invoice-examples", specifier = "==0.4.0" },
+    { name = "invoice-examples", specifier = "==0.9.0" },
     { name = "pytest", specifier = ">=8.4" },
 ]
 
